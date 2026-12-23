@@ -579,3 +579,32 @@ def test_staticfiles_rejects_absolute_windows_paths(tmp_path: Path) -> None:
     full_path, stat_result = app.lookup_path("\\\\server\\share")
     assert full_path == ""
     assert stat_result is None
+
+
+def test_staticfiles_rejects_ntfs_alternate_streams(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    statics_path = tmp_path / "static"
+    statics_path.mkdir()
+    app = StaticFiles(directory=statics_path)
+    monkeypatch.setattr("starlette.staticfiles.os.name", "nt")
+
+    full_path, stat_result = app.lookup_path("file.txt:secret")
+
+    assert full_path == ""
+    assert stat_result is None
+
+
+def test_staticfiles_rejects_ntfs_alternate_streams_of_existing_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # On POSIX a ":" is a plain filename character, so this file exists and the
+    # lookup would resolve it; on Windows the same name addresses an NTFS stream.
+    statics_path = tmp_path / "static"
+    statics_path.mkdir()
+    (statics_path / "file.txt:secret").write_text("secret")
+    app = StaticFiles(directory=statics_path)
+    monkeypatch.setattr("starlette.staticfiles.os.name", "nt")
+
+    full_path, stat_result = app.lookup_path("file.txt:secret")
+
+    assert full_path == ""
+    assert stat_result is None
